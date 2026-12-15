@@ -29,7 +29,7 @@ PYTHON  ?= python3
 
 .DEFAULT_GOAL := help
 
-.PHONY: help ports build test selftest flashA flashB flash monitorA monitorB cap decode linktest clean
+.PHONY: help ports build test selftest flashA flashB flash monitorA monitorB cap decode linktest clean spa-venv spa spa-sim
 
 help:
 	@echo "xiao-mag-lora bench loop   (ports: PORTA=$(PORTA)  PORTB=$(PORTB))"
@@ -45,6 +45,11 @@ help:
 	@echo "  make linktest [PORTB=... DUR=30]    LIVE capture of B -> JSON (no pyserial)"
 	@echo "  make cap      [PORTB=... DUR=30]    capture raw bytes to $(CAPTURE) (no pyserial)"
 	@echo "  make decode   [FILE=$(CAPTURE)]     decode a capture file to JSON"
+	@echo ""
+	@echo "  Host service + SPA (http://127.0.0.1:8077):"
+	@echo "  make spa-venv                     create src/host/.venv (fastapi/uvicorn/pyserial)"
+	@echo "  make spa      [PORTB=...]         LIVE: serve SPA from node B's serial"
+	@echo "  make spa-sim                      no hardware: synthetic node for UI dev"
 	@echo "  make clean"
 	@echo ""
 	@echo "  One-liner (no Makefile):"
@@ -94,6 +99,25 @@ linktest:
 
 decode:
 	$(PYTHON) $(HOST)/decode.py -f $(FILE) -v
+
+# Host service + SPA (REQ-013/014). venv lives in src/host/.venv (gitignored).
+HOST_VENV := src/host/.venv
+SPA_PY    := $(HOST_VENV)/bin/python
+
+spa-venv:
+	python3 -m venv $(HOST_VENV)
+	$(HOST_VENV)/bin/pip install -q fastapi "uvicorn[standard]" pyserial
+
+# Live: serve the SPA + WebSocket + REST from node B's serial.
+	# Open http://127.0.0.1:8077
+spa:
+	@test -x $(HOST_VENV)/bin/pip || $(MAKE) spa-venv
+	$(SPA_PY) $(HOST)/service/server.py -p $(PORTB) --db xiao_mag_lora.db
+
+# No hardware: synthetic node for UI dev / smoke test. Open http://127.0.0.1:8077
+spa-sim:
+	@test -x $(HOST_VENV)/bin/pip || $(MAKE) spa-venv
+	$(SPA_PY) $(HOST)/service/server.py --sim --db xiao_mag_lora.db
 
 clean:
 	cd $(FW) && pio run -e wio_s3_lora -t clean

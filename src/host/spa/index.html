@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xiao-mag-lora</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>xiao-mag-lora <span class="sub">host console</span></h1>
+  <div class="pills">
+    <span id="conn" class="pill">connecting…</span>
+    <span id="source" class="pill muted"></span>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Node status</h2>
+    <div id="online" class="big">—</div>
+    <dl>
+      <dt>clock sync</dt><dd id="s-clock">—</dd>
+      <dt>battery</dt><dd id="s-batt">—</dd>
+      <dt>last contact</dt><dd id="s-contact">—</dd>
+    </dl>
+  </section>
+
+  <section class="panel">
+    <h2>Live telemetry <span class="sub">· 26 B frames</span></h2>
+    <table id="latest">
+      <tr><th>rt</th><th>x</th><th>y</th><th>z</th><th>ts</th></tr>
+      <tr><td colspan="5" class="muted">waiting for frames…</td></tr>
+    </table>
+    <ul id="frame-log"></ul>
+  </section>
+
+  <section class="panel">
+    <h2>Link health</h2>
+    <dl>
+      <dt>rx / lost</dt><dd id="h-rx">—</dd>
+      <dt>packet loss</dt><dd id="h-lost">—</dd>
+      <dt>crc err</dt><dd id="h-crc">—</dd>
+      <dt>backlog</dt><dd id="h-backlog">—</dd>
+      <dt>last rx</dt><dd id="h-lastrx">—</dd>
+      <dt>snr / rssi</dt><dd id="h-snr">—</dd>
+    </dl>
+    <canvas id="spark" width="320" height="64"></canvas>
+    <p class="sub">telemetry arrival rate (local, 1 Hz buckets / 30 s window)</p>
+  </section>
+
+  <section class="panel">
+    <h2>Node control</h2>
+    <div class="btns">
+      <button id="btn-test">TX test message</button>
+      <button id="btn-sleep">Sleep</button>
+      <button id="btn-config">Send config</button>
+    </div>
+    <p class="sub">Writes a type-0x04 config frame over USB serial. Firmware command
+    handling pending — the node ignores these until that lands.</p>
+    <div id="ctrl-result" class="sub"></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>

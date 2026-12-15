@@ -45,8 +45,11 @@ testing and monitoring.
 - [x] Real SX1262 driver — slotted behind the `Radio` interface (`src/firmware/src/radio_sx1262.cpp`), US915 / SF9 / 125 kHz / 17 dBm, enabled by default
 - [x] Host-side 26 B → JSON decoder — `src/host/decode.py` (byte-exact self-test vs the worked example)
 - [x] PoC bench/flash walkthrough — `docs/poc_walkthrough.md` (2-node link test + control-pin gate)
+- [x] Host service + SPA web app (REQ-013/014) — `src/host/service/server.py` (FastAPI; SQLite history, WebSocket live telemetry, status/health/frames REST, control) + vanilla-JS console `src/host/spa/`; `make spa-venv && make spa [PORTB=…]` or `make spa-sim` (no hardware); reuses `decode.py` as the single decoder
+  - Control buttons (TX test / sleep / config) write type-0x04 config frames over serial — **firmware serial command handling pending** (UI labels this)
+  - Battery % / SNR / RSSI show “—” until the firmware heartbeat reports them (planned `snr= rssi= vbat_pct=` extension; no wire-format change)
 - [~] Q3/Q4 resolved from `assets/` datasheets — Wio-S3 = ESP32-S3R8 + SX1262 (US915); L76K = UART @ 9600 (D6/D7). Q5 (P1-Pro power wiring) still open (teardown)
 - [~] Flash + 2-node bench — blocked only on the 4 SX1262 control pins (CS/DIO1/BUSY/RST); SPI confirmed
 - [ ] Client control software
-- [ ] SPA web app
+- [x] SPA web app — host service + console above (REQ-014; sim/replay-verified, live serial pending the bench)
 - [ ] Integration / deployment

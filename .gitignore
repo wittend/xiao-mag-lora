@@ -12,6 +12,11 @@ dist/*
 build/
 node_modules/
 target/
+__pycache__/
+
+# Host service venv + history DB
+src/host/.venv/
+*.db
 
 # KiCad temp
 kicad/*.sch~
