@@ -20,6 +20,7 @@
 
 #include <Arduino.h>
 #include <HardwareSerial.h>
+#include <esp_sleep.h>    // deep sleep for the 'sleep' control command
 
 #include "gnss_nmea.hpp"
 #include "link.hpp"
@@ -34,6 +35,7 @@
 #include "sensor.hpp"
 #include "sensor_dummy.hpp"
 #include "xiao_pins.hpp"
+#include "cmd.hpp"        // host control frames over USB serial (type 0x04)
 
 using namespace xlora;
 
@@ -53,6 +55,7 @@ Sensor*       g_sensor = new DummySensor();
 link::TxSeq   g_txseq;
 link::RxGaps  g_rxgaps;
 link::Stats   g_stats;
+cmd::Parser   g_cmd;      // host control frames arriving on USB serial
 
 std::uint32_t g_epoch = 0;    // GNSS-disciplined clock (seconds); 0 = undisciplined
 char          g_nmea_buf[160];
@@ -159,7 +162,56 @@ void loop() {
     // 4) Clock discipline: drain GNSS bytes.
     while (g_gnss.available()) gnss_rx_byte((char)g_gnss.read());
 
-    // 5) Heartbeat (ASCII; deliberately never contains the 0xA5 frame byte, so
+    // 5) Host control frames on USB serial (type 0x04, written by the host
+    // service; see docs/payload_format.md, "Host control frames"). The port
+    // is full-duplex, so the node's own traffic doesn't block it.
+    while (Serial.available()) {
+        frame::Frame cf;
+        if (!g_cmd.feed(static_cast<std::uint8_t>(Serial.read()), cf)) continue;
+        if (cf.type != frame::FrameType::Config) continue;  // only config frames carry commands
+        switch (cmd::action_of(cf.rsvd)) {
+            case cmd::Action::TxTest: {
+                // Identifiable test pattern: impossible temperature (65.535)
+                // + zero vector, so a bench receiver can pick it out of the data.
+                frame::Frame t;
+                t.type = frame::FrameType::Data;
+                t.seq = g_txseq.alloc();
+                t.s.ts = now_s;
+                t.s.rt = 65535;  // 65.535 - out of the sensor's range
+                t.s.x = t.s.y = t.s.z = 0;
+                std::uint8_t tbuf[frame::FRAME_LEN];
+                if (g_radio->send(tbuf, frame::encode(tbuf, t))) {
+                    ++g_stats.tx;
+                    Serial.println("[cmd] tx-test: data frame sent");
+                } else {
+                    Serial.println("[cmd] tx-test: radio send failed");
+                }
+                break;
+            }
+            case cmd::Action::Sleep:
+                Serial.println("[cmd] sleep: deep sleep 60 s");
+                esp_sleep_enable_timer_wakeup(60ull * 1000000ull);  // 60 s
+                esp_deep_sleep_start();
+                break;  // does not return
+            case cmd::Action::Config: {
+                // Config-only control: acknowledge on the serial port (spec:
+                // type-0x02 Ack, acked seq echoed in the ts field, rest 0).
+                frame::Frame ack;
+                ack.type = frame::FrameType::Ack;
+                ack.seq = 0;
+                ack.s.ts = cf.seq;  // echo the acked sequence number
+                std::uint8_t abuf[frame::FRAME_LEN];
+                forward_to_host(abuf, frame::encode(abuf, ack));
+                Serial.println("[cmd] config: acked");
+                break;
+            }
+            default:
+                Serial.printf("[cmd] unknown command id %u\n", cf.rsvd);
+                break;
+        }
+    }
+
+    // 6) Heartbeat (ASCII; deliberately never contains the 0xA5 frame byte, so
     //    it can't corrupt the host's frame resynchronization).
     static std::uint32_t last_hb_ms = 0;
     if (now_ms - last_hb_ms >= kHeartbeatMs) {

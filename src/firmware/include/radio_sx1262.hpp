@@ -12,14 +12,13 @@
 // defined (see platformio.ini). The host unit test and the default device
 // build use the hardware-free StubRadio, so the tests never need a radio.
 //
-// PIN MAP (XIAO ESP32-S3, Wio-SX1262 stacked on the LoRa headers) — confirmed
-// against assets/Wio-SX1262 for XIAO -113010003.pdf:
-//   D8 -> CS (NSS)     D9 -> DIO1 (IRQ)     D10 -> BUSY
-//   D11 -> SCK         D12 -> MOSI          D13 -> MISO        D4 -> RST
-//
-// Note: D9 is also XIAO I2C-SCL and D10 is also XIAO I2C-SDA, but the SX1262
-// SPI owns those lines on this board. The magnetometer / temperature sensors
-// are NOT used by the link PoC, so there is no pin conflict.
+// PINS — see include/xiao_pins.hpp (single source of truth, boot diagnostic
+  // printed by main.cpp): SCK/MISO/MOSI = the XIAO's built-in SPI headers
+  // (D8/D9/D10, confirmed); CS/DIO1/BUSY/RST are [BENCH-VERIFY] best guesses
+  // (D11/D12/D1/D0). (An earlier comment here claimed a D11/D12/D13 SPI map
+  // from a now-absent PDF — D13 does not exist on this board; it is wrong.)
+// Note: D4/D5 (the XIAO's default I2C) are unused by the link PoC; there is
+  // no pin conflict with the SX1262 SPI or the L76K GNSS UART.
 //
 // Radio model (both nodes run this):
 //   * continuous, interrupt-driven RX: startReceive() arms the SX1262 to

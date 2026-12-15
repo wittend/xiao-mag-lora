@@ -13,6 +13,7 @@ out="$(mktemp)"
   src/sample_store.cpp \
   src/link.cpp \
   src/gnss_nmea.cpp \
+  src/cmd.cpp \
   src/radio_stub.cpp \
   -o "$out"
 if [ $? -ne 0 ]; then

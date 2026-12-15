@@ -46,8 +46,8 @@ testing and monitoring.
 - [x] Host-side 26 B → JSON decoder — `src/host/decode.py` (byte-exact self-test vs the worked example)
 - [x] PoC bench/flash walkthrough — `docs/poc_walkthrough.md` (2-node link test + control-pin gate)
 - [x] Host service + SPA web app (REQ-013/014) — `src/host/service/server.py` (FastAPI; SQLite history, WebSocket live telemetry, status/health/frames REST, control) + vanilla-JS console `src/host/spa/`; `make spa-venv && make spa [PORTB=…]` or `make spa-sim` (no hardware); reuses `decode.py` as the single decoder
-  - Control buttons (TX test / sleep / config) write type-0x04 config frames over serial — **firmware serial command handling pending** (UI labels this)
-  - Battery % / SNR / RSSI show “—” until the firmware heartbeat reports them (planned `snr= rssi= vbat_pct=` extension; no wire-format change)
+  - Control buttons (TX test / sleep / config) write type-0x04 config frames (cmd id in the `rsvd` byte) over serial; the firmware parses them (`src/firmware/src/cmd.cpp`, resyncing on the magic like `decode.py`) and answers on the same port — tx-test sends a marked data frame, sleep deep-sleeps 60 s, config is acked. Bench-verified pending the control pins.
+  - Battery % / SNR / RSSI show “—”: XIAO ESP32-S3 (this kit) has **no battery-voltage ADC net** (Seeed pin map: `ADC_BAT`/GPIO10 exists only on the -Plus; no VBAT pin on the Wio-S3), and RadioLib 7.x exposes no SX1262 SNR/RSSI API (raw `GetPacketStatus` SPI read deferred to the bench). Heartbeat fields remain parseable for future platforms.
 - [~] Q3/Q4 resolved from `assets/` datasheets — Wio-S3 = ESP32-S3R8 + SX1262 (US915); L76K = UART @ 9600 (D6/D7). Q5 (P1-Pro power wiring) still open (teardown)
 - [~] Flash + 2-node bench — blocked only on the 4 SX1262 control pins (CS/DIO1/BUSY/RST); SPI confirmed
 - [ ] Client control software

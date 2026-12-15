@@ -11,7 +11,7 @@ representation (decoder output, SPA, logs).*
 | 0      | 2    | magic | `0xA5 0x5A` (fixed; receiver discards frames without it) |
 | 2      | 2    | seq   | uint16 sequence, wraps at 65535; gaps = lost packets |
 | 4      | 1    | type  | `0x01` data · `0x02` ack · `0x03` keepalive · `0x04` config |
-| 5      | 1    | rsvd  | reserved, transmit `0x00` |
+| 5      | 1    | rsvd  | reserved, transmit `0x00` (carries the command id on control frames — see below) |
 | 6      | 2    | crc   | CCITT-FALSE (0xFFFF init) over the whole frame **except the crc field** — i.e. bytes 0–5 and 8–25 |
 | 8      | 4    | ts    | uint32, Unix epoch seconds (UTC) |
 | 12     | 2    | rt    | uint16, value × 1000 → range **0 – 65.535**, 3-decimal |
@@ -30,6 +30,26 @@ representation (decoder output, SPA, logs).*
   windows; receivers compute loss rate from gaps.
 - ACK frame (`type 0x02`): same header, 18 B payload echoing the acked `seq`
   in the `ts` field (4 B), remainder zeroed. Used for config frames only.
+
+## Host control frames (provisional)
+
+The host (src/host/service/server.py `POST /api/control`) writes a 26-byte
+type-`0x04` config frame to the node's USB serial port. Semantics:
+
+- `rsvd` carries the **command id** (`1` = transmit test, `2` = sleep,
+  `3` = config-only (ack)); `rt`/`x`/`y`/`z` stay `0` so the frame remains a
+  conformant fixed-point frame. `ts` = issue epoch, `seq` = 0.
+- The node parses these on the same full-duplex serial port it transmits on
+  (`src/firmware/src/cmd.cpp`, resynchronizing on the `0xA5 0x5A` magic
+  exactly like the host's `decode.py`).
+- Node responses: cmd 1 transmits one data frame with an identifiable test
+  pattern (`rt = 65535` (65.535 — out of sensor range), `x`/`y`/`z` = 0);
+  cmd 2 enters deep sleep (60 s timer wake); cmd 3 is answered with a
+  type-`0x02` Ack frame (acked seq echoed in `ts`, per the encoding rules
+  above) written back to the serial port.
+- The firmware parser treats every other config frame as an unknown command
+  and ignores it. This section is the single place the `rsvd` reuse is
+  defined; it does not change the 26-byte layout.
 
 ## Worked example
 

@@ -18,11 +18,11 @@ Sources (pick exactly one):
   -p /dev/ttyACM0       live USB-serial (needs pyserial in the venv)
   --replay capture.bin  replay a saved capture (e.g. `make cap`)
 
-Control frames are PROVISIONAL: the firmware has no serial command parser
-yet, so the service builds a type-0x04 config frame (rt = command id,
-1=test 2=sleep 3=config) and writes it to the node's serial. The UI marks
-this "firmware pending" until the node side lands. The 26 B wire format is
-unchanged; every existing byte-exact test keeps passing.
+Control: the service builds a type-0x04 config frame (rsvd = command id,
+1=test 2=sleep 3=config) and writes it to the node's serial; the firmware
+parses it (src/firmware/src/cmd.cpp) and answers on the same port — see
+docs/payload_format.md, "Host control frames (provisional)". The 26 B wire
+format is unchanged; every existing byte-exact test keeps passing.
 
 Run (from the repo root, venv per Makefile target `spa`):
   src/host/.venv/bin/python src/host/service/server.py --sim --web-port 8077
@@ -187,12 +187,13 @@ class Hub:
 
 # ------------------------------------------------------------- frame build
 
-def build_frame(seq, ftype, ts, rt=0, x=0, y=0, z=0):
+def build_frame(seq, ftype, ts, rt=0, x=0, y=0, z=0, rsvd=0):
     """26 B little-endian frame per docs/payload_format.md (same CRC as decode.py)."""
     b = bytearray(26)
     b[0:2] = decode.MAGIC
     struct.pack_into("<H", b, 2, seq & 0xFFFF)
     b[4] = ftype
+    b[5] = rsvd & 0xFF
     struct.pack_into("<I", b, 8, ts & 0xFFFFFFFF)
     struct.pack_into("<H", b, 12, rt & 0xFFFF)
     struct.pack_into("<i", b, 14, x)
@@ -203,8 +204,8 @@ def build_frame(seq, ftype, ts, rt=0, x=0, y=0, z=0):
 
 
 def build_control_frame(cmd):
-    """Provisional control frame: type 0x04 (config), rt = command id."""
-    return build_frame(0, 0x04, int(time.time()), rt=cmd)
+    """Provisional control frame: type 0x04 (config), rsvd = command id"""
+    return build_frame(0, 0x04, int(time.time()), rsvd=cmd)
 
 
 # ---------------------------------------------------------- heartbeat parse
@@ -366,7 +367,7 @@ def make_app(ctx):
         except Exception as e:
             raise HTTPException(502, f"serial write failed: {e}")
         return {"ok": True, "action": action, "hex": frame.hex(),
-                "note": "config frame written to serial; firmware command handling pending"}
+                "note": "config frame written to serial; node answers on the same port"}
 
     @app.websocket("/ws")
     async def ws_endpoint(w: WebSocket):

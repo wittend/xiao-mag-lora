@@ -56,9 +56,9 @@
       <button id="btn-sleep">Sleep</button>
       <button id="btn-config">Send config</button>
     </div>
-    <p class="sub">Writes a type-0x04 config frame over USB serial. Firmware command
-    handling pending — the node ignores these until that lands.</p>
-    <div id="ctrl-result" class="sub"></div>
+    <p class="sub">Writes a type-0x04 config frame over USB serial (command id in the
+    <code>rsvd</code> byte; see <code>docs/payload_format.md</code>). The node answers on
+    the same port: TX test sends a marked data frame, sleep deep-sleeps for 60 s, config is acked.</p>
   </section>
 </main>
 

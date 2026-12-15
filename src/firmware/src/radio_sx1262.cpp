@@ -28,9 +28,9 @@ namespace xlora { namespace radio {
 Sx1262Radio::Sx1262Radio() = default;
 
 bool Sx1262Radio::begin() {
-  // 1) Bind the shared SPI bus to the XIAO LoRa-header pins (SCK=D11,
-  //    MISO=D13, MOSI=D12). CS is driven by the Module, so the bus SS is
-  //    left unmanaged (-1).
+  // 1) Bind the shared SPI bus to the XIAO LoRa-header pins (see xiao_pins.hpp:
+  //    SCK/MISO/MOSI = D8/D9/D10, the XIAO's built-in SPI). CS is driven by the
+  //    Module, so the bus SS is left unmanaged (-1).
   SPI.begin(pins::kSx1262Sck, pins::kSx1262Miso, pins::kSx1262Mosi, -1);
 
   // 2) Module = (CS, IRQ=DIO1, RST, BUSY) on the already-configured SPI. The

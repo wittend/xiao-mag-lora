@@ -13,6 +13,7 @@
 #include "gnss_nmea.hpp"
 #include "link.hpp"
 #include "lora_frame.hpp"
+#include "cmd.hpp"
 #include "radio_stub.hpp"
 #include "sample_store.hpp"
 
@@ -177,6 +178,61 @@ void test_radio_stub_end_to_end() {
               rd.seq == 7 && rd.s.y == -3,
           "frame round-trips encode -> send -> poll -> decode");
 }
+void test_cmd() {
+    using namespace xlora::frame;
+    using namespace xlora::cmd;
+
+    // Command id mapping.
+    check(action_of(kCmdTxTest) == Action::TxTest, "cmd id 1 -> TxTest");
+    check(action_of(kCmdSleep) == Action::Sleep, "cmd id 2 -> Sleep");
+    check(action_of(kCmdConfig) == Action::Config, "cmd id 3 -> Config");
+    check(action_of(0) == Action::None, "cmd id 0 -> None");
+    check(action_of(255) == Action::None, "cmd id 255 -> None");
+
+    // The host control frame (server.py build_control_frame): type 0x04,
+    // seq 0, rsvd = command id, ts = now, rt/x/y/z = 0.
+    Frame c;
+    c.type = FrameType::Config;
+    c.seq = 0;
+    c.s.ts = 1761488400;  // LE bytes 10 2E FE 68 (no accidental A5 5A)
+    c.rsvd = kCmdTxTest;  // command id in the reserved byte (see docs)
+    c.s.x = c.s.y = c.s.z = 0;
+    std::uint8_t raw[FRAME_LEN];
+    encode(raw, c);
+
+    // The frame arrives interleaved with the node's own ASCII heartbeat on
+    // the same serial port: feed byte by byte through the noise.
+    const char noise[] = "[hb] tx=5 rx=0 lost=0 crc_err=0 backlog=10 clock=local\n";
+    Parser p;
+    Frame got;
+    bool got_frame = false;
+    for (char ch : noise)
+        if (p.feed(static_cast<std::uint8_t>(ch), got)) got_frame = true;
+    check(!got_frame, "ASCII noise alone yields no frame");
+    for (std::size_t i = 0; i < FRAME_LEN; ++i)
+        if (p.feed(raw[i], got)) got_frame = true;
+    check(got_frame, "control frame parsed from noisy stream");
+    check(got_frame && got.type == FrameType::Config && got.rsvd == kCmdTxTest &&
+          got.s.ts == 1761488400u && got.seq == 0,
+          "control frame fields intact (type/rsvd/ts/seq)");
+
+    // A CRC-corrupted frame must be rejected, and the parser must resync to
+    // the next valid frame in the stream (same contract as decode.py).
+    Parser p2;
+    Frame g2;
+    bool ok2 = false;
+    std::uint8_t bad[FRAME_LEN];
+    std::memcpy(bad, raw, FRAME_LEN);
+    bad[20] ^= 0xFF;  // break the CRC
+    for (auto b : bad)
+        if (p2.feed(b, g2)) ok2 = true;
+    check(!ok2, "corrupt frame rejected (CRC)");
+    for (auto b : raw)
+        if (p2.feed(b, g2)) ok2 = true;
+    check(ok2 && g2.type == FrameType::Config && g2.rsvd == kCmdTxTest,
+          "resync: next valid frame received after CRC reject");
+}
+
 }  // namespace
 
 int main() {
@@ -185,6 +241,7 @@ int main() {
     test_link();
     test_nmea();
     test_radio_stub_end_to_end();
+    test_cmd();
     if (g_fail == 0) {
         std::printf("\nALL TESTS PASSED\n");
         return 0;
