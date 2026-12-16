@@ -47,3 +47,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `radio_sx1262.hpp`/`.cpp` (it claimed a D11/D12/D13 map from a PDF no
   longer in `assets/`; D13 does not exist on this board). `xiao_pins.hpp`
   remains the single source of truth; device build still green.
+
+### Added (2026-12-15, CI)
+
+- CI (REQ-015, v1): `.github/workflows/ci.yml` — on every push to main,
+  PR, and `v*` tag: decoder self-test, firmware portable-module unit tests,
+  SPA `node --check`, and a host-service + SPA smoke test (sim source, no
+  hardware: status/frames/501-control-guard/SPA-serve/WebSocket event).
+  Device job builds the real ESP32-S3 firmware (SX1262 driver active) with
+  a PlatformIO toolchain cache and uploads versioned artifacts to GitHub
+  (local `dist/` on the runner; version = tag or short SHA). Smoke script
+  dry-run verified locally before push. Not yet in scope: the REQ-012 field
+  client job (client not started) and Gitea CI (no runner on 10.0.0.199).

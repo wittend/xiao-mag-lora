@@ -1,0 +1,162 @@
+# CI (REQ-015, v1): build firmware + run unit tests on every push, versioned
+# artifacts in dist/.
+#
+# Scope of v1:
+#   * host job  - decoder self-test, firmware portable-module unit tests,
+#                 host service + SPA smoke test (sim source, no hardware)
+#   * device job - the real ESP32-S3 build (SX1262 driver active) +
+#                 versioned artifacts (firmware bin/uf2) uploaded from dist/
+#
+# Deliberately NOT here yet:
+#   * the REQ-012 field client (static binary) - not started; add a job when
+#     it lands
+#   * Gitea CI - no runner on 10.0.0.199 yet; GitHub Actions is the path
+#
+# Versioning: on a tag push (v*) the version is the tag; otherwise the short
+# SHA. Artifacts land in a local dist/ dir on the runner and are uploaded;
+# dist/ stays gitignored in-repo.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Decoder self-test (byte-exact vs worked example)
+        run: python3 src/host/decode.py --selftest
+
+      - name: Firmware host unit tests (portable modules)
+        run: cd src/firmware && ./test/run_host_test.sh
+
+      - name: SPA syntax check (no build step; vanilla JS)
+        run: node --check src/host/spa/app.js
+
+      - name: Host service + SPA smoke test (sim, no hardware)
+        run: |
+          python3 -m venv /tmp/civenv
+          /tmp/civenv/bin/pip install --quiet fastapi "uvicorn[standard]" pyserial
+          /tmp/civenv/bin/python - <<'PY'
+          import json, subprocess, sys, time, urllib.request
+
+          def get(url, timeout=3):
+              with urllib.request.urlopen(url, timeout=timeout) as r:
+                  return r.read().decode()
+
+          def post(url, body):
+              req = urllib.request.Request(
+                  url, data=json.dumps(body).encode(),
+                  headers={"content-type": "application/json"}, method="POST")
+              try:
+                  with urllib.request.urlopen(req, timeout=3) as r:
+                      return r.status, json.loads(r.read().decode())
+              except urllib.error.HTTPError as e:
+                  return e.code, json.loads(e.read().decode())
+
+          srv = subprocess.Popen(
+              [sys.executable, "src/host/service/server.py",
+               "--sim", "--web-port", "8123"],
+              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          try:
+              # wait for readiness
+              for _ in range(30):
+                  try:
+                      get("http://localhost:8123/api/status")
+                      break
+                  except Exception:
+                      time.sleep(0.5)
+              else:
+                  sys.exit("service did not come up")
+
+              status = json.loads(get("http://localhost:8123/api/status"))
+              assert status["online"] and status["source"] == "sim", status
+              print("status OK:", status)
+
+              time.sleep(4)  # let the synthetic node emit a few frames
+              frames = json.loads(get("http://localhost:8123/api/frames?limit=5"))
+              assert frames and frames[0]["type"] == "data", frames
+              print("frames OK:", len(frames), "data frames")
+
+              # control in sim mode must be rejected (no serial writer)
+              code, body = post("http://localhost:8123/api/control",
+                                {"action": "test"})
+              assert code == 501, (code, body)
+              print("control guard OK (501 in sim)")
+
+              # SPA is served
+              assert "xiao-mag-lora" in get("http://localhost:8123/")
+              print("SPA OK")
+
+              # WebSocket delivers live events (first message is a status
+              # snapshot; wait for a real frame/hb event)
+              import asyncio, websockets
+              async def ws():
+                  async with websockets.connect("ws://localhost:8123/ws") as w:
+                      for _ in range(5):
+                          msg = json.loads(await asyncio.wait_for(w.recv(), 10))
+                          if msg.get("kind") in ("frame", "hb"):
+                              return
+                      raise AssertionError("no frame/hb event on /ws within 10 s")
+              asyncio.run(ws())
+              print("websocket OK")
+          finally:
+              srv.terminate()
+              srv.wait(timeout=10)
+          print("SMOKE OK")
+          PY
+
+  device:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PlatformIO
+        run: pip install --quiet platformio
+
+      - name: Cache PlatformIO toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('src/firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Build firmware (ESP32-S3, SX1262 driver active)
+        run: cd src/firmware && pio run -e wio_s3_lora
+
+      - id: ver
+        name: Resolve version (tag or short SHA)
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "v=${GITHUB_REF_NAME#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            echo "v=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect versioned artifacts into dist/
+        run: |
+          mkdir -p dist
+          B=src/firmware/.pio/build/wio_s3_lora
+          cp -v "$B/firmware.bin" "dist/xiao-mag-lora-${{ steps.ver.outputs.v }}-firmware.bin"
+          [ -f "$B/firmware.uf2" ] && cp -v "$B/firmware.uf2" "dist/xiao-mag-lora-${{ steps.ver.outputs.v }}-firmware.uf2" || true
+          ls -l dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiao-mag-lora-${{ steps.ver.outputs.v }}
+          path: dist/
