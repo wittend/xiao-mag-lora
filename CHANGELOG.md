@@ -59,3 +59,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (local `dist/` on the runner; version = tag or short SHA). Smoke script
   dry-run verified locally before push. Not yet in scope: the REQ-012 field
   client job (client not started) and Gitea CI (no runner on 10.0.0.199).
+
+### Fixed
+
+- Pinned `lib_deps` RadioLib to tag `7.8.1` (was unpinned `master`). The
+  first CI device-build run failed: a fresh clone pulled v8.x, whose API
+  broke `radio_sx1262.cpp` (`tcxoVoltage` is now an enum,
+  `setPacketReceivedAction` removed). Local builds only passed because the
+  `.pio` cache already held 7.8.1. Pinning makes CI reproducible and matches
+  the version the driver was written and verified against.
