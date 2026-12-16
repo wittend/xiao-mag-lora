@@ -1,0 +1,29 @@
+site_name: xiao-mag-lora
+site_description: Solar-powered, GNSS clock-disciplined point-to-point LoRa telemetry node on Seeed XIAO ESP32-S3 + Wio-SX1262
+repo_url: https://github.com/wittend/xiao-mag-lora
+docs_dir: docs
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - toc.follow
+
+markdown_extensions:
+  - tables
+  - fenced_code
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Architecture: architecture.md
+  - Development guide: development.md
+  - Payload format (wire spec): payload_format.md
+  - Hardware strategy: hardware_strategy.md
+  - Calculations (link budget): calculations.md
+  - Bill of materials: bom.md
+  - PoC bench walkthrough: poc_walkthrough.md
+  - P1-Pro teardown checklist: p1pro_teardown_checklist.md

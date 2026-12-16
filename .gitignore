@@ -35,3 +35,4 @@ kicad/*.kicad_prl
 
 # Local session state (personal, auto-loaded pi context file — not shared)
 AGENTS.md
+site/

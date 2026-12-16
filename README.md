@@ -24,7 +24,7 @@ testing and monitoring.
 | Path       | Purpose                                                      |
 | ---------- | ------------------------------------------------------------ |
 | `assets/`  | Datasheets, reference PDFs, images, board renderings         |
-| `docs/`    | Strategy, BOM, payload spec, calculations appendix, test plans |
+| `docs/`    | MkDocs site: architecture, development guide, strategy, BOM, payload spec, calculations, bench guides (`mkdocs serve`) |
 | `src/`     | Firmware + client software source (per-language subfolders)  |
 | `dist/`    | Build artifacts and packaged releases                        |
 | `kicad/`   | KiCad hardware design (carrier/support board)                |

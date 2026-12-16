@@ -5,6 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (2026-12-16, docs)
+
+- MkDocs + Material documentation site: `mkdocs.yml`, `.readthedocs.yaml`,
+  `docs/requirements.txt`, new `docs/index.md` (home + doc map),
+  `docs/architecture.md` (firmware modules, host stack, decisions),
+  `docs/development.md` (build/test/flash/service/CI guide).
+- `project-docs/01-progress/002-2026-12-16-status.md` — progress report
+  covering the host stack, command parser, CI, and RadioLib pinning.
+- `project-docs/02-completion-report.md` — §2 deliverables, §3 traceability
+  matrix (REQ-004/011/012/013/014/015/016 with evidence), §4 test summary,
+  §5 known limitations, §6 next phases filled to current state.
+
 ### Added (2026-12-15)
 
 - Host service (REQ-013): `src/host/service/server.py` — FastAPI app that
